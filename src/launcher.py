@@ -250,14 +250,14 @@ def run_launcher(argv: list[str] | None = None) -> int:
                                 ui.show_screenshots = False
                                 ui.screenshot_index = 0
                         sfx.play("move")
-                    elif act == ACTION_BACK:
-                        if ui.show_screenshots:
-                            ui.show_screenshots = False
-                            sfx.play("back")
-                        else:
-                            ui.show_help = True
-                            input_handler.reset_state()
-                            sfx.play("back")
+                elif act == ACTION_BACK:
+                    if ui.show_screenshots:
+                        ui.show_screenshots = False
+                        sfx.play("back")
+                    else:
+                        ui.show_help = True
+                        input_handler.reset_state()
+                        sfx.play("back")
                 elif act == ACTION_CONFIRM:
                     g = ui.current_game(games)
                     if g is not None:
