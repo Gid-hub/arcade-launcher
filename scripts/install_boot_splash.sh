@@ -61,13 +61,23 @@ EOF
 echo "Aktiverar Plymouth-temat 'hiscore' (ShowDelay=0)..."
 plymouth-set-default-theme -R hiscore
 
-# Keep Plymouth active after boot until arcade-launcher explicitly quits it
+# Unmask plymouth-quit services (in case an earlier run masked them) and
+# configure plymouth-quit to retain the splash frame until the launcher draws.
+PLYMOUTH_BIN="$(command -v plymouth || true)"
 if command -v systemctl >/dev/null 2>&1; then
-  systemctl mask plymouth-quit.service plymouth-quit-wait.service
+  systemctl unmask plymouth-quit.service plymouth-quit-wait.service >/dev/null 2>&1 || true
+  if [ -n "${PLYMOUTH_BIN}" ]; then
+    mkdir -p /etc/systemd/system/plymouth-quit.service.d
+    cat > /etc/systemd/system/plymouth-quit.service.d/retain.conf << EOF
+[Service]
+ExecStart=
+ExecStart=-${PLYMOUTH_BIN} quit --retain-splash
+EOF
+    systemctl daemon-reload
+  fi
 fi
 
-# Allow non-root launcher to run `plymouth quit` cleanly via sudo
-PLYMOUTH_BIN="$(command -v plymouth || true)"
+# Allow non-root launcher to run `plymouth quit` cleanly via sudo if still active
 if [ -n "${PLYMOUTH_BIN}" ] && [ -d /etc/sudoers.d ]; then
   TMP_SUDOERS="$(mktemp)"
   {
