@@ -196,22 +196,22 @@ def run_launcher(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config, base_dir=base_dir)
     logs_dir = cfg.base_dir / "logs"
 
-    # Load config, games, highscores and UI state while Plymouth is still on screen
-    games: list[GameEntry] = discover_games(cfg)
-    ui = LauncherUI(cfg)
-    ui.refresh_highscores(games)
-    operator = OperatorMenu(cfg)
-
     dismiss_plymouth(retain=True)
-    pygame.init()
     surface = init_display(cfg, args.windowed, args.resolution)
     draw_boot_splash(surface, cfg.base_dir / "assets" / "boot_splash.png")
+
+    pygame.init()
 
     sfx = SoundFX()
     sfx.init()
 
     input_handler = InputHandler(cfg.input, cfg.operator, keypad6=args.keypad6)
     input_handler.init_joysticks()
+
+    games: list[GameEntry] = discover_games(cfg)
+    ui = LauncherUI(cfg)
+    ui.refresh_highscores(games)
+    operator = OperatorMenu(cfg)
 
     w, h = surface.get_size()
     backdrop = SynthwaveBackdrop(w, h, scanlines=cfg.ui.scanlines)
