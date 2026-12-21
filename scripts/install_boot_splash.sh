@@ -61,19 +61,25 @@ EOF
 echo "Aktiverar Plymouth-temat 'hiscore' (ShowDelay=0)..."
 plymouth-set-default-theme -R hiscore
 
-# Unmask plymouth-quit services (in case an earlier run masked them) and
-# configure plymouth-quit to retain the splash frame until the launcher draws.
+# Unmask plymouth-quit services (in case an earlier run masked them) and use
+# no-op drop-ins so systemd finishes boot without waiting, while plymouthd stays
+# on screen until arcade-launcher takes over DRM.
 PLYMOUTH_BIN="$(command -v plymouth || true)"
 if command -v systemctl >/dev/null 2>&1; then
   systemctl unmask plymouth-quit.service plymouth-quit-wait.service >/dev/null 2>&1 || true
-  if [ -n "${PLYMOUTH_BIN}" ]; then
-    mkdir -p /etc/systemd/system/plymouth-quit.service.d
-    cat > /etc/systemd/system/plymouth-quit.service.d/retain.conf << EOF
+  rm -f /etc/systemd/system/plymouth-quit.service.d/retain.conf
+
+  mkdir -p /etc/systemd/system/plymouth-quit.service.d /etc/systemd/system/plymouth-quit-wait.service.d
+  cat > /etc/systemd/system/plymouth-quit.service.d/keep-until-launcher.conf << 'EOF'
 [Service]
 ExecStart=
-ExecStart=-${PLYMOUTH_BIN} quit --retain-splash
+ExecStart=/bin/true
 EOF
-  fi
+  cat > /etc/systemd/system/plymouth-quit-wait.service.d/keep-until-launcher.conf << 'EOF'
+[Service]
+ExecStart=
+ExecStart=/bin/true
+EOF
 
   # Prevent getty@tty1 from clearing the retained splash image before .bash_profile starts
   mkdir -p /etc/systemd/system/getty@tty1.service.d
@@ -93,13 +99,12 @@ EOF
   systemctl daemon-reload
 fi
 
-# Allow non-root launcher to run `plymouth quit` cleanly via sudo if still active
-if [ -n "${PLYMOUTH_BIN}" ] && [ -d /etc/sudoers.d ]; then
+# Allow non-root launcher to run `plymouth quit` cleanly via sudo
+if [ -d /etc/sudoers.d ]; then
   TMP_SUDOERS="$(mktemp)"
-  {
-    echo "ALL ALL=(root) NOPASSWD: ${PLYMOUTH_BIN} quit"
-    echo "ALL ALL=(root) NOPASSWD: ${PLYMOUTH_BIN} quit --retain-splash"
-  } > "${TMP_SUDOERS}"
+  cat > "${TMP_SUDOERS}" << 'EOF'
+ALL ALL=(root) NOPASSWD: /usr/bin/plymouth quit, /usr/bin/plymouth quit --retain-splash, /bin/plymouth quit, /bin/plymouth quit --retain-splash
+EOF
   if command -v visudo >/dev/null 2>&1; then
     if visudo -cf "${TMP_SUDOERS}" >/dev/null 2>&1; then
       install -m 0440 "${TMP_SUDOERS}" /etc/sudoers.d/arcade-plymouth

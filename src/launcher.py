@@ -113,18 +113,51 @@ def init_display(cfg: LauncherConfig, windowed: bool, res_arg: str | None) -> py
     return surface
 
 
+def _plymouthd_running() -> bool:
+    """Return True if plymouthd is currently active in /proc."""
+    try:
+        for entry in os.scandir("/proc"):
+            if not entry.name.isdigit():
+                continue
+            try:
+                comm = Path(entry.path, "comm").read_text(encoding="utf-8", errors="ignore").strip()
+                if comm == "plymouthd":
+                    return True
+            except OSError:
+                continue
+    except OSError:
+        pass
+    return False
+
+
 def dismiss_plymouth(retain: bool = True) -> None:
     """Release Plymouth boot splash on Linux right before Pygame takes the display."""
     if not sys.platform.startswith("linux"):
         return
-    plymouth_bin = shutil.which("plymouth")
-    if not plymouth_bin:
+    if not _plymouthd_running():
         return
-    cmd = [plymouth_bin, "quit", "--retain-splash"] if retain else [plymouth_bin, "quit"]
+
+    args = ["quit", "--retain-splash"] if retain else ["quit"]
+    candidates: list[str] = []
+    which_bin = shutil.which("plymouth")
+    if which_bin:
+        candidates.append(which_bin)
+    for p in ("/usr/bin/plymouth", "/bin/plymouth"):
+        if os.path.isfile(p) and p not in candidates:
+            candidates.append(p)
+    if not candidates:
+        return
+
     try:
-        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2.0, check=False)
-        if res.returncode != 0 and hasattr(os, "geteuid") and os.geteuid() != 0:
-            subprocess.run(["sudo", "-n", *cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2.0, check=False)
+        subprocess.run([candidates[0], *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2.0, check=False)
+        if _plymouthd_running() and hasattr(os, "geteuid") and os.geteuid() != 0:
+            for bin_path in candidates:
+                subprocess.run(["sudo", "-n", bin_path, *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2.0, check=False)
+                if not _plymouthd_running():
+                    break
+        deadline = time.monotonic() + 1.5
+        while _plymouthd_running() and time.monotonic() < deadline:
+            time.sleep(0.05)
     except Exception:
         pass
 
@@ -163,8 +196,14 @@ def run_launcher(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config, base_dir=base_dir)
     logs_dir = cfg.base_dir / "logs"
 
-    pygame.init()
+    # Load config, games, highscores and UI state while Plymouth is still on screen
+    games: list[GameEntry] = discover_games(cfg)
+    ui = LauncherUI(cfg)
+    ui.refresh_highscores(games)
+    operator = OperatorMenu(cfg)
+
     dismiss_plymouth(retain=True)
+    pygame.init()
     surface = init_display(cfg, args.windowed, args.resolution)
     draw_boot_splash(surface, cfg.base_dir / "assets" / "boot_splash.png")
 
@@ -173,11 +212,6 @@ def run_launcher(argv: list[str] | None = None) -> int:
 
     input_handler = InputHandler(cfg.input, cfg.operator, keypad6=args.keypad6)
     input_handler.init_joysticks()
-
-    games: list[GameEntry] = discover_games(cfg)
-    ui = LauncherUI(cfg)
-    ui.refresh_highscores(games)
-    operator = OperatorMenu(cfg)
 
     w, h = surface.get_size()
     backdrop = SynthwaveBackdrop(w, h, scanlines=cfg.ui.scanlines)

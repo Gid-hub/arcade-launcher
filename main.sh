@@ -10,4 +10,10 @@ else
     PYTHON="python3"
 fi
 
-exec "$PYTHON" "$SCRIPT_DIR/src/launcher.py" "$@"
+set +e
+"$PYTHON" "$SCRIPT_DIR/src/launcher.py" "$@"
+RC=$?
+if [ "$RC" -ne 0 ]; then
+    sudo -n plymouth quit >/dev/null 2>&1 || plymouth quit >/dev/null 2>&1 || true
+fi
+exit "$RC"
