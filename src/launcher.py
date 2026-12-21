@@ -5,6 +5,8 @@ import array
 import math
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import time
 import traceback
@@ -111,6 +113,22 @@ def init_display(cfg: LauncherConfig, windowed: bool, res_arg: str | None) -> py
     return surface
 
 
+def dismiss_plymouth(retain: bool = True) -> None:
+    """Release Plymouth boot splash on Linux right before Pygame takes the display."""
+    if not sys.platform.startswith("linux"):
+        return
+    plymouth_bin = shutil.which("plymouth")
+    if not plymouth_bin:
+        return
+    cmd = [plymouth_bin, "quit", "--retain-splash"] if retain else [plymouth_bin, "quit"]
+    try:
+        res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2.0, check=False)
+        if res.returncode != 0 and hasattr(os, "geteuid") and os.geteuid() != 0:
+            subprocess.run(["sudo", "-n", *cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2.0, check=False)
+    except Exception:
+        pass
+
+
 def write_crash_log(logs_dir: Path, exc: BaseException) -> Path:
     logs_dir.mkdir(parents=True, exist_ok=True)
     log_path = logs_dir / "crash.log"
@@ -132,11 +150,6 @@ def run_launcher(argv: list[str] | None = None) -> int:
     sfx = SoundFX()
     sfx.init()
 
-    surface = init_display(cfg, args.windowed, args.resolution)
-    w, h = surface.get_size()
-    backdrop = SynthwaveBackdrop(w, h, scanlines=cfg.ui.scanlines)
-    fonts = FontBook(h)
-
     input_handler = InputHandler(cfg.input, cfg.operator, keypad6=args.keypad6)
     input_handler.init_joysticks()
 
@@ -144,6 +157,12 @@ def run_launcher(argv: list[str] | None = None) -> int:
     ui = LauncherUI(cfg)
     ui.refresh_highscores(games)
     operator = OperatorMenu(cfg)
+
+    dismiss_plymouth(retain=True)
+    surface = init_display(cfg, args.windowed, args.resolution)
+    w, h = surface.get_size()
+    backdrop = SynthwaveBackdrop(w, h, scanlines=cfg.ui.scanlines)
+    fonts = FontBook(h)
 
     clock = pygame.time.Clock()
     start_t = time.monotonic()
@@ -286,6 +305,7 @@ def main() -> int:
     try:
         return run_launcher()
     except Exception as exc:
+        dismiss_plymouth(retain=False)
         base_dir = Path(__file__).resolve().parent.parent
         log_path = write_crash_log(base_dir / "logs", exc)
         sys.stderr.write(f"Arcade Launcher crash: {exc}\nLog: {log_path}\n")

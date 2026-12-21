@@ -61,6 +61,31 @@ EOF
 echo "Aktiverar Plymouth-temat 'hiscore' (ShowDelay=0)..."
 plymouth-set-default-theme -R hiscore
 
+# Keep Plymouth active after boot until arcade-launcher explicitly quits it
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl mask plymouth-quit.service plymouth-quit-wait.service
+fi
+
+# Allow non-root launcher to run `plymouth quit` cleanly via sudo
+PLYMOUTH_BIN="$(command -v plymouth || true)"
+if [ -n "${PLYMOUTH_BIN}" ] && [ -d /etc/sudoers.d ]; then
+  TMP_SUDOERS="$(mktemp)"
+  {
+    echo "ALL ALL=(root) NOPASSWD: ${PLYMOUTH_BIN} quit"
+    echo "ALL ALL=(root) NOPASSWD: ${PLYMOUTH_BIN} quit --retain-splash"
+  } > "${TMP_SUDOERS}"
+  if command -v visudo >/dev/null 2>&1; then
+    if visudo -cf "${TMP_SUDOERS}" >/dev/null 2>&1; then
+      install -m 0440 "${TMP_SUDOERS}" /etc/sudoers.d/arcade-plymouth
+    else
+      echo "Varning: visudo-validering misslyckades för /etc/sudoers.d/arcade-plymouth" >&2
+    fi
+  else
+    install -m 0440 "${TMP_SUDOERS}" /etc/sudoers.d/arcade-plymouth
+  fi
+  rm -f "${TMP_SUDOERS}"
+fi
+
 if [ -d /boot/firmware ] && [ -f /boot/firmware/cmdline.txt ]; then
   BOOT_DIR="/boot/firmware"
 elif [ -f /boot/cmdline.txt ]; then
