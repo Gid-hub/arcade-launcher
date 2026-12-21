@@ -73,6 +73,7 @@ class OperatorMenu:
         self.confirm_game: GameEntry | None = None
         self.status_lines: list[tuple[str, tuple[int, int, int]]] = []
         self.should_quit_launcher = False
+        self.should_restart_launcher = False
         self.should_reload_games = False
 
         # Background git pull progress state
@@ -89,6 +90,7 @@ class OperatorMenu:
             ("update_git", "UPPDATERA ALLA SPEL (git pull)"),
             ("reload", "LADDA OM SPELLISTA"),
             ("reset_hs", "NOLLSTÄLL HIGHSCORE (VÄLJ SPEL)"),
+            ("restart_launcher", "STARTA OM LAUNCHER"),
             ("reboot", "STARTA OM RASPBERRY PI"),
             ("shutdown", "STÄNG AV RASPBERRY PI"),
             ("exit", "AVSLUTA LAUNCHER"),
@@ -172,6 +174,10 @@ class OperatorMenu:
                     return
                 elif key == "exit":
                     self.should_quit_launcher = True
+                    self.close()
+                    return
+                elif key == "restart_launcher":
+                    self.should_restart_launcher = True
                     self.close()
                     return
                 elif key == "reload":

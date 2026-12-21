@@ -148,6 +148,7 @@ def run_launcher(argv: list[str] | None = None) -> int:
     clock = pygame.time.Clock()
     start_t = time.monotonic()
     running = True
+    restart_requested = False
 
     def reinit_display() -> pygame.Surface:
         nonlocal surface, backdrop, fonts
@@ -198,6 +199,9 @@ def run_launcher(argv: list[str] | None = None) -> int:
 
         if operator.active:
             operator.handle_actions(actions, games)
+            if operator.should_restart_launcher:
+                restart_requested = True
+                break
             if operator.should_quit_launcher:
                 break
             if operator.should_reload_games:
@@ -273,6 +277,8 @@ def run_launcher(argv: list[str] | None = None) -> int:
         clock.tick(60)
 
     pygame.quit()
+    if restart_requested:
+        os.execv(sys.executable, [sys.executable, *sys.argv])
     return 0
 
 
