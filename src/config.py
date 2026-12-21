@@ -10,7 +10,7 @@ import yaml
 
 @dataclass
 class UIConfig:
-    title: str = "ARKADKABINETT"
+    title: str = "HiSCORE"
     subtitle: str = "VÄLJ SPEL"
     default_resolution: str = "1280x720"
     fullscreen: bool = True
@@ -112,7 +112,7 @@ def load_config(config_path: str | Path | None = None, base_dir: str | Path | No
 
     raw_ui = raw.get("ui") if isinstance(raw.get("ui"), dict) else {}
     ui = UIConfig(
-        title=str(raw_ui.get("title", "ARKADKABINETT")),
+        title=str(raw_ui.get("title", "HiSCORE")),
         subtitle=str(raw_ui.get("subtitle", "VÄLJ SPEL")),
         default_resolution=str(raw_ui.get("default_resolution", "1280x720")),
         fullscreen=bool(raw_ui.get("fullscreen", raw_ui.get("fullscreen_in_arcade", True))),
