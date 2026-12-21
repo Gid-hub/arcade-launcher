@@ -61,25 +61,22 @@ EOF
 echo "Aktiverar Plymouth-temat 'hiscore' (ShowDelay=0)..."
 plymouth-set-default-theme -R hiscore
 
-# Unmask plymouth-quit services (in case an earlier run masked them) and use
-# no-op drop-ins so systemd finishes boot without waiting, while plymouthd stays
-# on screen until arcade-launcher takes over DRM.
+# Unmask plymouth-quit services, remove any blocking drop-ins, and configure
+# plymouth-quit to retain the splash frame cleanly when boot completes.
 PLYMOUTH_BIN="$(command -v plymouth || true)"
 if command -v systemctl >/dev/null 2>&1; then
   systemctl unmask plymouth-quit.service plymouth-quit-wait.service >/dev/null 2>&1 || true
-  rm -f /etc/systemd/system/plymouth-quit.service.d/retain.conf
+  rm -f /etc/systemd/system/plymouth-quit.service.d/keep-until-launcher.conf \
+        /etc/systemd/system/plymouth-quit-wait.service.d/keep-until-launcher.conf
 
-  mkdir -p /etc/systemd/system/plymouth-quit.service.d /etc/systemd/system/plymouth-quit-wait.service.d
-  cat > /etc/systemd/system/plymouth-quit.service.d/keep-until-launcher.conf << 'EOF'
+  if [ -n "${PLYMOUTH_BIN}" ]; then
+    mkdir -p /etc/systemd/system/plymouth-quit.service.d
+    cat > /etc/systemd/system/plymouth-quit.service.d/retain.conf << EOF
 [Service]
 ExecStart=
-ExecStart=/bin/true
+ExecStart=-${PLYMOUTH_BIN} quit --retain-splash
 EOF
-  cat > /etc/systemd/system/plymouth-quit-wait.service.d/keep-until-launcher.conf << 'EOF'
-[Service]
-ExecStart=
-ExecStart=/bin/true
-EOF
+  fi
 
   # Prevent getty@tty1 from clearing the retained splash image before .bash_profile starts
   mkdir -p /etc/systemd/system/getty@tty1.service.d
