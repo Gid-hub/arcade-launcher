@@ -293,9 +293,8 @@ class LauncherUI:
                     break
                 name = str(entry.get("name", "???"))[:18]
                 score_val = f"{int(entry.get('score', 0)):,}".replace(",", " ")
-                lvl = f" (Kv {entry['level']})" if "level" in entry else ""
                 left_txt = fonts.mono.render(f"{rank}. {name}", True, TEXT_PRIMARY)
-                right_txt = fonts.mono.render(f"{score_val}{lvl}", True, NEON_CYAN)
+                right_txt = fonts.mono.render(score_val, True, NEON_CYAN)
                 surface.blit(left_txt, (dx, dy))
                 surface.blit(right_txt, (dx + dw - right_txt.get_width(), dy))
                 dy += fonts.mono.get_height() + 4
