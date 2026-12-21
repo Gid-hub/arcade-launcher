@@ -73,8 +73,24 @@ if command -v systemctl >/dev/null 2>&1; then
 ExecStart=
 ExecStart=-${PLYMOUTH_BIN} quit --retain-splash
 EOF
-    systemctl daemon-reload
   fi
+
+  # Prevent getty@tty1 from clearing the retained splash image before .bash_profile starts
+  mkdir -p /etc/systemd/system/getty@tty1.service.d
+  cat > /etc/systemd/system/getty@tty1.service.d/noclear.conf << 'EOF'
+[Service]
+TTYVTDisallocate=no
+EOF
+
+  AUTOLOGIN_CONF="/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+  if [ -f "${AUTOLOGIN_CONF}" ] && grep -q 'agetty' "${AUTOLOGIN_CONF}" && ! grep -q -- '--noclear' "${AUTOLOGIN_CONF}"; then
+    if [ ! -f "${AUTOLOGIN_CONF}.bak" ]; then
+      cp "${AUTOLOGIN_CONF}" "${AUTOLOGIN_CONF}.bak"
+    fi
+    sed -i 's/\(agetty\)[[:space:]]/\1 --noclear /' "${AUTOLOGIN_CONF}"
+  fi
+
+  systemctl daemon-reload
 fi
 
 # Allow non-root launcher to run `plymouth quit` cleanly via sudo if still active
