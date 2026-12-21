@@ -26,7 +26,7 @@ from src.input_handler import (
     InputHandler,
 )
 from src.requirements import check_requirements
-from src.runner import build_launch_command
+from src.runner import _parse_js_button_event, build_launch_command
 from src.ui_main import LauncherUI
 from src.ui_operator import OperatorMenu
 from src.ui_theme import FontBook, SynthwaveBackdrop
@@ -131,10 +131,22 @@ def test_headless_render() -> None:
         pygame.quit()
 
 
+def test_js_event_parser() -> None:
+    import struct
+
+    press_k7 = struct.pack("<IhBB", 100, 1, 0x01, 6)
+    release_k8 = struct.pack("<IhBB", 105, 0, 0x81, 7)
+    axis_ev = struct.pack("<IhBB", 110, 32767, 0x02, 0)
+    assert _parse_js_button_event(press_k7) == (6, True)
+    assert _parse_js_button_event(release_k8) == (7, False)
+    assert _parse_js_button_event(axis_ev) is None
+
+
 if __name__ == "__main__":
     test_discovery_and_highscores()
     test_minimal_game_yaml()
     test_requirements_check()
+    test_js_event_parser()
     test_secret_knock()
     test_headless_render()
     print("ALL SMOKE TESTS PASSED")
