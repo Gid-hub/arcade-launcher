@@ -63,6 +63,13 @@ if [ "$(tty)" = "/dev/tty1" ]; then
 fi
 ```
 
+### Lösenordsfri avstängning/omstart i operatörsmenyn
+Launchern provar `systemctl poweroff` / `systemctl reboot` först (fungerar normalt utan `sudo` på Raspberry Pi OS Desktop). Om din Pi ändå saknar behörighet, kör en gång:
+
+```bash
+echo "$USER ALL=(ALL) NOPASSWD: /bin/systemctl poweroff, /bin/systemctl reboot, /sbin/shutdown, /sbin/reboot" | sudo tee /etc/sudoers.d/arcade-power
+```
+
 ## Kontroller
 
 - **Arkadspak (DragonRise `K1–K8`):**

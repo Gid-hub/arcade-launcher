@@ -298,12 +298,44 @@ class OperatorMenu:
             self.status_lines = [(f"Simulerat på Windows: {action_key} (ej utfört).", NEON_GOLD)]
             return
 
-        cmd = ["sudo", "reboot"] if action_key == "reboot" else ["sudo", "shutdown", "-h", "now"]
-        try:
-            subprocess.Popen(cmd)
-            self.status_lines = [(f"Kör {' '.join(cmd)}...", NEON_MAGENTA)]
-        except Exception as exc:
-            self.status_lines = [(f"Kunde inte köra {action_key}: {exc}", NEON_RED)]
+        if action_key == "reboot":
+            candidates = [
+                ["systemctl", "reboot"],
+                ["sudo", "-n", "systemctl", "reboot"],
+                ["sudo", "-n", "reboot"],
+            ]
+            ok_msg = "Startar om Raspberry Pi..."
+        else:
+            candidates = [
+                ["systemctl", "poweroff"],
+                ["sudo", "-n", "systemctl", "poweroff"],
+                ["sudo", "-n", "shutdown", "-h", "now"],
+            ]
+            ok_msg = "Stänger av Raspberry Pi..."
+
+        last_err = ""
+        for cmd in candidates:
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    check=False,
+                )
+                if proc.returncode == 0:
+                    self.status_lines = [(ok_msg, NEON_MAGENTA)]
+                    return
+                err_txt = (proc.stderr or proc.stdout or "").strip()
+                if err_txt:
+                    last_err = err_txt.splitlines()[-1]
+            except Exception as exc:
+                last_err = str(exc)
+
+        self.status_lines = [
+            (f"Kunde inte köra {action_key}: {last_err or 'saknar behörighet'}", NEON_RED),
+            ("Tips: lägg till NOPASSWD för /sbin/shutdown & /sbin/reboot i sudoers.", NEON_GOLD),
+        ]
 
     def draw(
         self,
