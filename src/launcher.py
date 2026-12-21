@@ -129,6 +129,23 @@ def dismiss_plymouth(retain: bool = True) -> None:
         pass
 
 
+def draw_boot_splash(surface: pygame.Surface, splash_path: Path) -> None:
+    """Paint boot_splash.png immediately on frame 0 while the launcher initializes."""
+    if not splash_path.is_file():
+        return
+    try:
+        img = pygame.image.load(str(splash_path))
+        if pygame.display.get_surface() is not None:
+            img = img.convert()
+        target_size = surface.get_size()
+        if img.get_size() != target_size:
+            img = pygame.transform.scale(img, target_size)
+        surface.blit(img, (0, 0))
+        pygame.display.flip()
+    except Exception:
+        pass
+
+
 def write_crash_log(logs_dir: Path, exc: BaseException) -> Path:
     logs_dir.mkdir(parents=True, exist_ok=True)
     log_path = logs_dir / "crash.log"
@@ -147,6 +164,10 @@ def run_launcher(argv: list[str] | None = None) -> int:
     logs_dir = cfg.base_dir / "logs"
 
     pygame.init()
+    dismiss_plymouth(retain=True)
+    surface = init_display(cfg, args.windowed, args.resolution)
+    draw_boot_splash(surface, cfg.base_dir / "assets" / "boot_splash.png")
+
     sfx = SoundFX()
     sfx.init()
 
@@ -158,8 +179,6 @@ def run_launcher(argv: list[str] | None = None) -> int:
     ui.refresh_highscores(games)
     operator = OperatorMenu(cfg)
 
-    dismiss_plymouth(retain=True)
-    surface = init_display(cfg, args.windowed, args.resolution)
     w, h = surface.get_size()
     backdrop = SynthwaveBackdrop(w, h, scanlines=cfg.ui.scanlines)
     fonts = FontBook(h)
