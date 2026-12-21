@@ -1,0 +1,65 @@
+# ============================================================================
+# game.yaml — Mall för nytt arkadspel
+# Kopiera denna fil till spelets rotmapp som `game.yaml`.
+#
+# Endast `title` är obligatoriskt:
+# - Om `main.sh` finns i rotmappen körs `./main.sh --arcade` automatiskt.
+# - `cover.png`/`.jpg` i rotmappen eller under `assets/` hittas automatiskt.
+# ============================================================================
+
+# --- OBLIGATORISKT FÄLT -----------------------------------------------------
+title: "MITT NYA SPEL"
+
+# --- VALFRI GRUNDMETADATA ---------------------------------------------------
+# id: "mitt-nya-spel"          # Unikt ID (standard: mappnamnet)
+# tagline: "Kort slagord under titeln"
+# description: >
+#   Längre beskrivning av spelet som visas i detaljpanelen.
+# genre: "Action / Arkad"
+# year: 2026
+# version: "v1.0.0"
+# order: 100                   # Sorteringsvikt i karusellen (lägre = längre fram)
+
+# --- VALFRIA BILDER & TEMAFÄRG ----------------------------------------------
+# cover: "assets/cover.png"    # Auto-detekteras i rot/assets om utelämnat
+# screenshots:                 # Visas med K2 i launchern
+#   - "assets/screen1.png"
+#   - "assets/screen2.png"
+# accent_color: "#00F0FF"      # Hex-färg på omslagsramen (standard: #00F0FF)
+
+# --- VALFRIA SPELARE & BADGES -----------------------------------------------
+# players:
+#   min: 1                     # Standard: 1
+#   max: 2                     # Standard: samma som min
+# badges:                      # Om utelämnat visas "<min>-<max> SPELARE"
+#   - "1-2 SPELARE"
+#   - "CO-OP"
+
+# --- VALFRIA KONTROLLTIPS (ARKAD) -------------------------------------------
+# controls:
+#   - "Spak: Rörelse"
+#   - "K1: Skjut"
+#   - "K7: Start"
+#   - "K7+K8: Avsluta till meny"
+
+# --- VALFRITT STARTKOMMANDO -------------------------------------------------
+# Standard: ["./main.sh", "--arcade"] om `main.sh` finns.
+# Kan anges som sträng ("./run.sh --arcade") eller lista:
+# launch: ["./main.sh", "--arcade"]
+# pass_display_args: true      # Vidarebefordra --windowed och --resolution WxH
+
+# --- VALFRIA HIGHSCORES -----------------------------------------------------
+# highscores:
+#   path: "data/highscores.json"
+#   format: "list"             # "list", "chicago_dual", eller "json_key"
+#   # key: "scores"            # Endast för format: "json_key"
+#   max_entries: 5
+
+# --- VALFRIA KLIENTKRAV (kontrolleras före start) ---------------------------
+# requirements:
+#   platforms: ["linux"]       # "linux", "windows", "macos"
+#   min_joysticks: 1           # Minsta antal anslutna USB-spakar
+#   network: false             # true = kräver lokal IP-adress
+#   commands: ["python3"]      # Kommandon som måste finnas i PATH
+#   python_modules: ["pygame"] # Python-moduler som måste vara installerade
+#   files: ["assets/data.pak"] # Filer (relativt spelets rot) som måste finnas

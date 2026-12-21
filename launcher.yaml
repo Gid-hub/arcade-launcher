@@ -1,0 +1,36 @@
+# Kataloger att skanna efter undermappar med game.yaml (1 nivå ner)
+scan_dirs:
+  - ".."
+
+# Explicita sökvägar till spel (om något ligger utanför scan_dirs)
+games: []
+
+# Sortering i karusellen: "order", "title", eller "year"
+sort_by: "order"
+
+# UI & skärm
+ui:
+  title: "ARKADKABINETT"
+  subtitle: "VÄLJ SPEL"
+  default_resolution: "1280x720"
+  fullscreen: true
+  scanlines: true
+  carousel_wrap: true
+  show_fps: false
+
+# Kontroller (matchar DragonRise K1–K8: K1=0, K2=1, K3=2, K6=5, K7=6, K8=7)
+input:
+  deadzone: 0.45
+  repeat_delay_ms: 350
+  repeat_interval_ms: 110
+  arcade_buttons:
+    confirm: [0, 6]       # K1 och K7
+    back: [2, 7]          # K3 och K8
+    info: [1]             # K2
+
+# Gömd operatörsmeny
+operator:
+  # Hemlig knackning: ↑ ↑ ↓ ↓ ← → K1/Start (eller F12 / Ctrl+O på tangentbord)
+  secret_sequence: ["UP", "UP", "DOWN", "DOWN", "LEFT", "RIGHT", "CONFIRM"]
+  allow_shutdown: true
+  git_pull_args: ["pull", "--autostash"]
