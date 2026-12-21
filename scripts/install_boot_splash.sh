@@ -51,7 +51,14 @@ sprite.SetY(0);
 sprite.SetZ(10);
 EOF
 
-echo "Aktiverar Plymouth-temat 'hiscore'..."
+mkdir -p /etc/plymouth
+cat > /etc/plymouth/plymouthd.conf << 'EOF'
+[Daemon]
+Theme=hiscore
+ShowDelay=0
+EOF
+
+echo "Aktiverar Plymouth-temat 'hiscore' (ShowDelay=0)..."
 plymouth-set-default-theme -R hiscore
 
 if [ -d /boot/firmware ] && [ -f /boot/firmware/cmdline.txt ]; then
@@ -72,7 +79,10 @@ if [ -n "${BOOT_DIR}" ]; then
   fi
 
   LINE="$(tr -d '\n' < "${CMDLINE}")"
-  for TOKEN in quiet splash plymouth.ignore-serial-consoles logo.nologo vt.global_cursor_default=0; do
+  # Redirect tty1 kernel console output to tty3 while preserving serial0 if present
+  LINE="${LINE//console=tty1/console=tty3}"
+
+  for TOKEN in quiet splash plymouth.enable=1 plymouth.ignore-serial-consoles loglevel=0 rd.systemd.show_status=false systemd.show_status=false rd.udev.log_level=3 logo.nologo vt.global_cursor_default=0; do
     if [[ " ${LINE} " != *" ${TOKEN} "* ]]; then
       LINE="${LINE} ${TOKEN}"
     fi
@@ -88,7 +98,12 @@ if [ -n "${BOOT_DIR}" ]; then
     else
       sed -i 's/^disable_splash=.*/disable_splash=1/' "${CONFIG}"
     fi
+    if ! grep -q '^boot_delay=' "${CONFIG}"; then
+      printf 'boot_delay=0\n' >> "${CONFIG}"
+    else
+      sed -i 's/^boot_delay=.*/boot_delay=0/' "${CONFIG}"
+    fi
   fi
 fi
 
-echo "Klart! Starta om Raspberry Pi för att se den nya boot-splashen: sudo reboot"
+echo "Klart! Starta om Raspberry Pi för att se den nya boot-splashen direkt: sudo reboot"

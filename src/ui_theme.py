@@ -20,7 +20,7 @@ NEON_VIOLET = (165, 68, 255)
 NEON_GREEN = (60, 255, 168)
 NEON_RED = (255, 72, 92)
 
-PANEL_BG = (16, 10, 36, 215)
+PANEL_BG = (16, 10, 36, 170)
 PANEL_DARK = (10, 6, 24, 232)
 TEXT_PRIMARY = (244, 244, 252)
 TEXT_SECONDARY = (194, 188, 224)
@@ -163,6 +163,17 @@ class SynthwaveBackdrop:
     def _build_sky(self) -> pygame.Surface:
         w, h = self.width, self.height
         hy = self.horizon_y
+
+        bg_path = Path(__file__).resolve().parent.parent / "assets" / "bg_hiscore.png"
+        if bg_path.is_file():
+            try:
+                loaded = pygame.image.load(str(bg_path))
+                if pygame.display.get_surface() is not None:
+                    loaded = loaded.convert()
+                return pygame.transform.smoothscale(loaded, (w, h))
+            except Exception:
+                pass
+
         surf = pygame.Surface((w, h))
 
         # Sky gradient down to horizon, deep floor below
