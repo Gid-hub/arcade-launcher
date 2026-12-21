@@ -10,6 +10,7 @@ import pygame
 
 from .config import LauncherConfig
 from .discovery import GameEntry
+from .highscores import reset_highscores
 from .input_handler import (
     ACTION_BACK,
     ACTION_CONFIRM,
@@ -63,7 +64,10 @@ class OperatorMenu:
         self.config = config
         self.active = False
         self.selected = 0
+        self.subview = "main"  # main | reset_hs
+        self.hs_selected = 0
         self.confirm_action: str | None = None
+        self.confirm_game: GameEntry | None = None
         self.status_lines: list[tuple[str, tuple[int, int, int]]] = []
         self.should_quit_launcher = False
         self.should_reload_games = False
@@ -71,6 +75,7 @@ class OperatorMenu:
         self._items = [
             ("update_git", "UPPDATERA ALLA SPEL (git pull)"),
             ("reload", "LADDA OM SPELLISTA"),
+            ("reset_hs", "NOLLSTÄLL HIGHSCORE (VÄLJ SPEL)"),
             ("reboot", "STARTA OM RASPBERRY PI"),
             ("shutdown", "STÄNG AV RASPBERRY PI"),
             ("exit", "AVSLUTA LAUNCHER"),
@@ -80,12 +85,21 @@ class OperatorMenu:
     def open(self) -> None:
         self.active = True
         self.selected = 0
+        self.subview = "main"
+        self.hs_selected = 0
         self.confirm_action = None
+        self.confirm_game = None
         self.status_lines = []
 
     def close(self) -> None:
         self.active = False
+        self.subview = "main"
         self.confirm_action = None
+        self.confirm_game = None
+
+    @staticmethod
+    def _hs_games(games: list[GameEntry]) -> list[GameEntry]:
+        return [g for g in games if g.highscores_cfg and g.highscores_cfg.get("path")]
 
     def handle_actions(
         self,
@@ -95,10 +109,36 @@ class OperatorMenu:
         for act in actions:
             if self.confirm_action is not None:
                 if act == ACTION_CONFIRM:
-                    self._execute_power_action(self.confirm_action)
+                    if self.confirm_action == "reset_hs" and self.confirm_game is not None:
+                        ok, msg = reset_highscores(self.confirm_game)
+                        col = NEON_GREEN if ok else NEON_RED
+                        self.status_lines = [(f"{self.confirm_game.title}: {msg}", col)]
+                        self.should_reload_games = True
+                        self.subview = "main"
+                    else:
+                        self._execute_power_action(self.confirm_action)
                     self.confirm_action = None
+                    self.confirm_game = None
                 elif act == ACTION_BACK:
                     self.confirm_action = None
+                    self.confirm_game = None
+                continue
+
+            if self.subview == "reset_hs":
+                hs_games = self._hs_games(games)
+                total = len(hs_games) + 1  # +1 for TILLBAKA
+                if act == ACTION_UP:
+                    self.hs_selected = (self.hs_selected - 1) % total
+                elif act == ACTION_DOWN:
+                    self.hs_selected = (self.hs_selected + 1) % total
+                elif act == ACTION_BACK:
+                    self.subview = "main"
+                elif act == ACTION_CONFIRM:
+                    if self.hs_selected >= len(hs_games):
+                        self.subview = "main"
+                    else:
+                        self.confirm_game = hs_games[self.hs_selected]
+                        self.confirm_action = "reset_hs"
                 continue
 
             if act == ACTION_UP:
@@ -120,6 +160,13 @@ class OperatorMenu:
                 elif key == "reload":
                     self.should_reload_games = True
                     self.status_lines = [("Spellistan laddas om...", NEON_CYAN)]
+                elif key == "reset_hs":
+                    hs_games = self._hs_games(games)
+                    if not hs_games:
+                        self.status_lines = [("Inga spel med highscore-fil hittades.", NEON_GOLD)]
+                    else:
+                        self.subview = "reset_hs"
+                        self.hs_selected = 0
                 elif key == "update_git":
                     self._run_git_updates(games)
                     self.should_reload_games = True
@@ -183,6 +230,7 @@ class OperatorMenu:
         fonts: FontBook,
         input_handler: InputHandler,
         elapsed_s: float,
+        games: list[GameEntry] | None = None,
     ) -> None:
         w, h = surface.get_size()
         dim = pygame.Surface((w, h), pygame.SRCALPHA)
@@ -190,13 +238,14 @@ class OperatorMenu:
         surface.blit(dim, (0, 0))
 
         box_w = min(int(w * 0.78), 960)
-        box_h = min(int(h * 0.82), 620)
+        box_h = min(int(h * 0.84), 640)
         rect = pygame.Rect((w - box_w) // 2, (h - box_h) // 2, box_w, box_h)
         draw_panel(surface, rect, border_color=NEON_MAGENTA, fill_rgba=PANEL_DARK, radius=12)
 
         x = rect.x + 28
         y = rect.y + 22
-        title_surf = fonts.h1.render("OPERATÖRSMENY // SYSTEM", True, NEON_MAGENTA)
+        hdr_title = "NOLLSTÄLL HIGHSCORE // VÄLJ SPEL" if self.subview == "reset_hs" else "OPERATÖRSMENY // SYSTEM"
+        title_surf = fonts.h1.render(hdr_title, True, NEON_MAGENTA)
         surface.blit(title_surf, (x, y))
 
         # System info strip
@@ -215,11 +264,19 @@ class OperatorMenu:
         pygame.draw.line(surface, (110, 40, 150), (x, y), (rect.right - 28, y), 1)
         y += 14
 
+        if self.subview == "reset_hs":
+            hs_games = self._hs_games(games or [])
+            items = [(g.title, g.highscores_cfg.get("path", "")) for g in hs_games] + [("TILLBAKA", "")]
+            sel_idx = min(self.hs_selected, len(items) - 1)
+        else:
+            items = [(label, "") for _, label in self._items]
+            sel_idx = self.selected
+
         # Menu items
         pulse = 0.5 + 0.5 * abs((elapsed_s * 2.0) % 2.0 - 1.0)
-        row_h = max(34, fonts.h2.get_height() + 14)
-        for idx, (_, label) in enumerate(self._items):
-            is_sel = idx == self.selected
+        row_h = max(32, fonts.h2.get_height() + 12)
+        for idx, (label, sub_lbl) in enumerate(items):
+            is_sel = idx == sel_idx
             row_rect = pygame.Rect(x, y, rect.w - 56, row_h)
             if is_sel:
                 glow_col = (
@@ -237,10 +294,13 @@ class OperatorMenu:
 
             lbl_surf = fonts.h2.render(prefix + label, True, txt_col)
             surface.blit(lbl_surf, (row_rect.x + 12, row_rect.y + (row_h - lbl_surf.get_height()) // 2))
+            if sub_lbl:
+                sub_s = fonts.mono_sm.render(str(sub_lbl), True, TEXT_MUTED)
+                surface.blit(sub_s, (row_rect.right - sub_s.get_width() - 12, row_rect.y + (row_h - sub_s.get_height()) // 2))
             y += row_h + 6
 
         # Status output area
-        if self.status_lines:
+        if self.status_lines and self.subview == "main":
             y += 6
             pygame.draw.line(surface, (90, 35, 130), (x, y), (rect.right - 28, y), 1)
             y += 10
@@ -253,11 +313,15 @@ class OperatorMenu:
 
         # Confirmation modal if active
         if self.confirm_action is not None:
-            cw, ch = min(520, rect.w - 60), 150
+            cw, ch = min(620, rect.w - 60), 156
             crect = pygame.Rect(rect.centerx - cw // 2, rect.centery - ch // 2, cw, ch)
             draw_panel(surface, crect, border_color=NEON_RED, fill_rgba=(18, 6, 28, 248), radius=10)
-            verb = "STARTA OM" if self.confirm_action == "reboot" else "STÄNG AV"
-            t1 = fonts.h2.render(f"BEKRÄFTA: {verb} RASPBERRY PI?", True, NEON_RED)
+            if self.confirm_action == "reset_hs" and self.confirm_game is not None:
+                prompt = f"NOLLSTÄLL HIGHSCORE FÖR {self.confirm_game.title}?"
+            else:
+                verb = "STARTA OM" if self.confirm_action == "reboot" else "STÄNG AV"
+                prompt = f"BEKRÄFTA: {verb} RASPBERRY PI?"
+            t1 = fonts.h2.render(prompt[:48], True, NEON_RED)
             t2 = fonts.body.render("K1 / ENTER = Bekräfta   •   K8 / ESC = Avbryt", True, TEXT_PRIMARY)
             surface.blit(t1, (crect.centerx - t1.get_width() // 2, crect.y + 34))
             surface.blit(t2, (crect.centerx - t2.get_width() // 2, crect.y + 88))

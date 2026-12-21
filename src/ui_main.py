@@ -406,7 +406,6 @@ class LauncherUI:
             "• Tryck K1 eller K7 (SPACE / ENTER) för att starta spelet.",
             "• Tryck K2 (I) för att visa skärmdumpar om spelet har några.",
             "• I spel: K7+K8 samtidigt återgår till launchern.",
-            "• Operatörsmeny: ↑ ↑ ↓ ↓ ← → K1 (eller F12 / Ctrl+O).",
         ]
         for ln in lines:
             s = fonts.body.render(ln, True, TEXT_PRIMARY)

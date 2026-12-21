@@ -266,7 +266,7 @@ def run_launcher(argv: list[str] | None = None) -> int:
         elapsed_s = time.monotonic() - start_t
         ui.draw(surface, backdrop, fonts, games, input_handler, elapsed_s, dt_fps)
         if operator.active:
-            operator.draw(surface, fonts, input_handler, elapsed_s)
+            operator.draw(surface, fonts, input_handler, elapsed_s, games=games)
 
         pygame.display.flip()
         clock.tick(60)

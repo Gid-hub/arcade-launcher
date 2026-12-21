@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import subprocess
 from typing import Any
 
 from .discovery import GameEntry
@@ -75,3 +76,45 @@ def load_highscores(game: GameEntry) -> list[ScoreBoard]:
         return [ScoreBoard(label="TOPPREKORD", entries=entries)] if entries else []
 
     return []
+
+
+def reset_highscores(game: GameEntry) -> tuple[bool, str]:
+    """Reset a game's highscore file (via git checkout if tracked, else empty JSON)."""
+    cfg = game.highscores_cfg
+    if not cfg or not cfg.get("path"):
+        return False, "Spelet har ingen konfigurerad highscore-fil."
+
+    rel_str = str(cfg["path"])
+    raw_path = Path(rel_str)
+    hs_path = raw_path if raw_path.is_absolute() else (game.root_dir / raw_path)
+
+    if game.is_git_repo and not raw_path.is_absolute():
+        try:
+            proc = subprocess.run(
+                ["git", "checkout", "--", rel_str],
+                cwd=str(game.root_dir),
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            if proc.returncode == 0:
+                return True, "Återställd till standard (git)."
+        except Exception:
+            pass
+
+    fmt = str(cfg.get("format", "list")).lower()
+    if fmt == "chicago_dual":
+        empty_data: Any = {"solo": [], "coop": []}
+    elif fmt == "json_key":
+        key = str(cfg.get("key", "scores"))
+        empty_data = {key: []}
+    else:
+        empty_data = []
+
+    try:
+        hs_path.parent.mkdir(parents=True, exist_ok=True)
+        hs_path.write_text(json.dumps(empty_data, indent=2, ensure_ascii=False), encoding="utf-8")
+        return True, "Nollställd."
+    except Exception as exc:
+        return False, f"Fel vid skrivning: {exc}"
