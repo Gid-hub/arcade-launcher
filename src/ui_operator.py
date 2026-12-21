@@ -76,6 +76,12 @@ class OperatorMenu:
         self.should_restart_launcher = False
         self.should_reload_games = False
 
+        # Throttled system info cache (2 Hz temp, 0.2 Hz IP)
+        self._cached_temp = "N/A"
+        self._last_temp_t = 0.0
+        self._cached_ip = ""
+        self._last_ip_t = 0.0
+
         # Background git pull progress state
         self._lock = threading.Lock()
         self.updating = False
@@ -105,6 +111,8 @@ class OperatorMenu:
         self.confirm_action = None
         self.confirm_game = None
         self.status_lines = []
+        self._last_temp_t = 0.0
+        self._last_ip_t = 0.0
 
     def close(self) -> None:
         self.active = False
@@ -362,13 +370,21 @@ class OperatorMenu:
         title_surf = fonts.h1.render(hdr_title, True, NEON_MAGENTA)
         surface.blit(title_surf, (x, y))
 
-        # System info strip (wrapped if narrow)
+        # System info strip (throttled: temp @ 2 Hz, IP @ every 5s)
+        now_t = time.monotonic()
+        if now_t - self._last_temp_t >= 0.5:
+            self._cached_temp = get_cpu_temp()
+            self._last_temp_t = now_t
+        if not self._cached_ip or (now_t - self._last_ip_t >= 5.0):
+            self._cached_ip = get_local_ip()
+            self._last_ip_t = now_t
+
         y += title_surf.get_height() + 8
         joy_count = len(input_handler.joysticks)
         info_str = (
             f"VÄRD: {socket.gethostname()}   •   "
-            f"IP: {get_local_ip()}   •   "
-            f"TEMP: {get_cpu_temp()}   •   "
+            f"IP: {self._cached_ip}   •   "
+            f"TEMP: {self._cached_temp}   •   "
             f"SPAKAR: {joy_count}"
         )
         for info_ln in wrap_text(info_str, fonts.mono, content_w):
