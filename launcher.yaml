@@ -10,7 +10,7 @@ sort_by: "order"
 
 # UI & skärm
 ui:
-  title: "ARKADKABINETT"
+  title: "HiSCORE"
   subtitle: "VÄLJ SPEL"
   default_resolution: "1280x720"
   fullscreen: true
