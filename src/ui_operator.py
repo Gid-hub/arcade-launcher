@@ -30,6 +30,7 @@ from .ui_theme import (
     TEXT_SECONDARY,
     FontBook,
     draw_panel,
+    wrap_text,
 )
 
 
@@ -199,13 +200,13 @@ class OperatorMenu:
                 if proc.returncode == 0:
                     out = (proc.stdout or "").strip().splitlines()
                     summary = out[-1] if out else "OK"
-                    results.append((f"{label}: OK ({summary[:36]})", NEON_GREEN))
+                    results.append((f"{label}: OK ({summary})", NEON_GREEN))
                 else:
                     err = (proc.stderr or proc.stdout or "").strip().splitlines()
                     msg = err[-1] if err else f"felkod {proc.returncode}"
-                    results.append((f"{label}: FEL ({msg[:36]})", NEON_RED))
+                    results.append((f"{label}: FEL ({msg})", NEON_RED))
             except Exception as exc:
-                results.append((f"{label}: FEL ({str(exc)[:36]})", NEON_RED))
+                results.append((f"{label}: FEL ({exc})", NEON_RED))
 
         self.status_lines = results[-7:]
 
@@ -237,19 +238,20 @@ class OperatorMenu:
         dim.fill((6, 4, 16, 200))
         surface.blit(dim, (0, 0))
 
-        box_w = min(int(w * 0.78), 960)
-        box_h = min(int(h * 0.84), 640)
+        box_w = min(int(w * 0.84), 1020)
+        box_h = min(int(h * 0.88), 660)
         rect = pygame.Rect((w - box_w) // 2, (h - box_h) // 2, box_w, box_h)
         draw_panel(surface, rect, border_color=NEON_MAGENTA, fill_rgba=PANEL_DARK, radius=12)
 
         x = rect.x + 28
-        y = rect.y + 22
+        y = rect.y + 20
+        content_w = rect.w - 56
         hdr_title = "NOLLSTÄLL HIGHSCORE // VÄLJ SPEL" if self.subview == "reset_hs" else "OPERATÖRSMENY // SYSTEM"
         title_surf = fonts.h1.render(hdr_title, True, NEON_MAGENTA)
         surface.blit(title_surf, (x, y))
 
-        # System info strip
-        y += title_surf.get_height() + 10
+        # System info strip (wrapped if narrow)
+        y += title_surf.get_height() + 8
         joy_count = len(input_handler.joysticks)
         info_str = (
             f"VÄRD: {socket.gethostname()}   •   "
@@ -257,12 +259,14 @@ class OperatorMenu:
             f"TEMP: {get_cpu_temp()}   •   "
             f"SPAKAR: {joy_count}"
         )
-        info_surf = fonts.mono.render(info_str, True, NEON_CYAN)
-        surface.blit(info_surf, (x, y))
+        for info_ln in wrap_text(info_str, fonts.mono, content_w):
+            info_surf = fonts.mono.render(info_ln, True, NEON_CYAN)
+            surface.blit(info_surf, (x, y))
+            y += info_surf.get_height() + 2
 
-        y += info_surf.get_height() + 14
+        y += 8
         pygame.draw.line(surface, (110, 40, 150), (x, y), (rect.right - 28, y), 1)
-        y += 14
+        y += 10
 
         if self.subview == "reset_hs":
             hs_games = self._hs_games(games or [])
@@ -274,10 +278,10 @@ class OperatorMenu:
 
         # Menu items
         pulse = 0.5 + 0.5 * abs((elapsed_s * 2.0) % 2.0 - 1.0)
-        row_h = max(32, fonts.h2.get_height() + 12)
+        row_h = max(28, fonts.h2.get_height() + 8)
         for idx, (label, sub_lbl) in enumerate(items):
             is_sel = idx == sel_idx
-            row_rect = pygame.Rect(x, y, rect.w - 56, row_h)
+            row_rect = pygame.Rect(x, y, content_w, row_h)
             if is_sel:
                 glow_col = (
                     int(NEON_CYAN[0] * (0.7 + 0.3 * pulse)),
@@ -297,34 +301,40 @@ class OperatorMenu:
             if sub_lbl:
                 sub_s = fonts.mono_sm.render(str(sub_lbl), True, TEXT_MUTED)
                 surface.blit(sub_s, (row_rect.right - sub_s.get_width() - 12, row_rect.y + (row_h - sub_s.get_height()) // 2))
-            y += row_h + 6
+            y += row_h + 4
 
-        # Status output area
+        # Status output area (wrapped cleanly, no truncation)
         if self.status_lines and self.subview == "main":
             y += 6
             pygame.draw.line(surface, (90, 35, 130), (x, y), (rect.right - 28, y), 1)
-            y += 10
+            y += 8
             for msg, col in self.status_lines:
-                if y + fonts.mono_sm.get_height() > rect.bottom - 42:
-                    break
-                s = fonts.mono_sm.render(msg, True, col)
-                surface.blit(s, (x, y))
-                y += s.get_height() + 4
+                for wln in wrap_text(msg, fonts.mono_sm, content_w):
+                    if y + fonts.mono_sm.get_height() > rect.bottom - 38:
+                        break
+                    s = fonts.mono_sm.render(wln, True, col)
+                    surface.blit(s, (x, y))
+                    y += s.get_height() + 3
 
-        # Confirmation modal if active
+        # Confirmation modal if active (wrapped cleanly, no truncation)
         if self.confirm_action is not None:
-            cw, ch = min(620, rect.w - 60), 156
-            crect = pygame.Rect(rect.centerx - cw // 2, rect.centery - ch // 2, cw, ch)
-            draw_panel(surface, crect, border_color=NEON_RED, fill_rgba=(18, 6, 28, 248), radius=10)
+            cw = min(680, rect.w - 48)
             if self.confirm_action == "reset_hs" and self.confirm_game is not None:
                 prompt = f"NOLLSTÄLL HIGHSCORE FÖR {self.confirm_game.title}?"
             else:
                 verb = "STARTA OM" if self.confirm_action == "reboot" else "STÄNG AV"
                 prompt = f"BEKRÄFTA: {verb} RASPBERRY PI?"
-            t1 = fonts.h2.render(prompt[:48], True, NEON_RED)
+            prompt_lines = wrap_text(prompt, fonts.h2, cw - 48)
+            ch = 110 + len(prompt_lines) * (fonts.h2.get_height() + 6)
+            crect = pygame.Rect(rect.centerx - cw // 2, rect.centery - ch // 2, cw, ch)
+            draw_panel(surface, crect, border_color=NEON_RED, fill_rgba=(18, 6, 28, 248), radius=10)
+            py = crect.y + 28
+            for pln in prompt_lines:
+                t1 = fonts.h2.render(pln, True, NEON_RED)
+                surface.blit(t1, (crect.centerx - t1.get_width() // 2, py))
+                py += fonts.h2.get_height() + 6
             t2 = fonts.body.render("K1 / ENTER = Bekräfta   •   K8 / ESC = Avbryt", True, TEXT_PRIMARY)
-            surface.blit(t1, (crect.centerx - t1.get_width() // 2, crect.y + 34))
-            surface.blit(t2, (crect.centerx - t2.get_width() // 2, crect.y + 88))
+            surface.blit(t2, (crect.centerx - t2.get_width() // 2, crect.bottom - t2.get_height() - 24))
 
         # Footer
         foot = fonts.small.render(

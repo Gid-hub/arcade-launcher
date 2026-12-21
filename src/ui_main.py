@@ -412,7 +412,7 @@ class LauncherUI:
             surface.blit(s, (x, y))
             y += s.get_height() + 12
 
-        foot = fonts.small.render("Tryck K1 / K8 / ESC för att stänga", True, NEON_GOLD)
+        foot = fonts.small.render("Tryck K8 / ESC för att stänga", True, NEON_GOLD)
         surface.blit(foot, (x, rect.bottom - foot.get_height() - 18))
 
     def _draw_crash_overlay(

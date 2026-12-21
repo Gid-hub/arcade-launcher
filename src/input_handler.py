@@ -223,12 +223,13 @@ class InputHandler:
                     actions.append(d)
                 self._held_dirs[d] = now_ms + self.cfg.repeat_interval_ms
 
-        # Secret knock detection
+        # Secret knock detection (replace triggering action with ACTION_OPERATOR)
         final_actions: list[str] = []
         for act in actions:
-            final_actions.append(act)
-            if act in (*_DIRECTIONS, ACTION_CONFIRM):
-                if self._record_knock(act) and ACTION_OPERATOR not in final_actions:
+            if act in (*_DIRECTIONS, ACTION_CONFIRM) and self._record_knock(act):
+                if ACTION_OPERATOR not in final_actions:
                     final_actions.append(ACTION_OPERATOR)
+            else:
+                final_actions.append(act)
 
         return final_actions

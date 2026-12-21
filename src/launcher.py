@@ -219,16 +219,16 @@ def run_launcher(argv: list[str] | None = None) -> int:
                 ui.req_warning = None
                 sfx.play("back")
         elif ui.show_help:
-            if any(a in (ACTION_CONFIRM, ACTION_BACK, ACTION_INFO) for a in actions):
+            if ACTION_OPERATOR in actions:
+                ui.show_help = False
+                operator.open()
+                sfx.play("confirm")
+            elif ACTION_BACK in actions:
                 ui.show_help = False
                 sfx.play("back")
         else:
             for act in actions:
-                if act == ACTION_OPERATOR:
-                    operator.open()
-                    sfx.play("confirm")
-                    break
-                elif act in (ACTION_LEFT, ACTION_UP):
+                if act in (ACTION_LEFT, ACTION_UP):
                     if ui.move_selection(-1, len(games)):
                         sfx.play("move")
                 elif act in (ACTION_RIGHT, ACTION_DOWN):
@@ -246,13 +246,14 @@ def run_launcher(argv: list[str] | None = None) -> int:
                                 ui.show_screenshots = False
                                 ui.screenshot_index = 0
                         sfx.play("move")
-                elif act == ACTION_BACK:
-                    if ui.show_screenshots:
-                        ui.show_screenshots = False
-                        sfx.play("back")
-                    else:
-                        ui.show_help = True
-                        sfx.play("back")
+                    elif act == ACTION_BACK:
+                        if ui.show_screenshots:
+                            ui.show_screenshots = False
+                            sfx.play("back")
+                        else:
+                            ui.show_help = True
+                            input_handler.reset_state()
+                            sfx.play("back")
                 elif act == ACTION_CONFIRM:
                     g = ui.current_game(games)
                     if g is not None:
